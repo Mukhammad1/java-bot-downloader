@@ -1,6 +1,5 @@
 package org.tack.download.help.bot.config;
 
-import jdk.internal.org.xml.sax.ErrorHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
@@ -22,7 +21,6 @@ public class BotInitializer {
             telegramBotsApi.registerBot(bot);
         }
         catch (TelegramApiException e) {
-            log.error("Error occurred" + e.getMessage());
         }
 
     }
