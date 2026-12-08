@@ -1,24 +1,28 @@
+
 package org.tack.download.help.bot.servise;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.tack.download.help.bot.config.BotConfig;
-import org.telegram.telegrambots.bots.TelegramLongPollingBot;
+import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
+import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
+import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
+import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.telegram.telegrambots.meta.generics.TelegramClient;
+
 @Slf4j
 @Component
-public class TelegramBot extends TelegramLongPollingBot {
-    final BotConfig config;
+public class TelegramBot implements SpringLongPollingBot, LongPollingSingleThreadUpdateConsumer {
+
+    private final BotConfig config;
+    private final TelegramClient telegramClient;
 
     public TelegramBot(BotConfig config) {
         this.config = config;
-    }
-
-    @Override
-    public String getBotUsername() {
-        return config.getBotName();
+        this.telegramClient = new OkHttpTelegramClient(config.getToken());
     }
 
     @Override
@@ -27,7 +31,12 @@ public class TelegramBot extends TelegramLongPollingBot {
     }
 
     @Override
-    public void onUpdateReceived(Update update) {
+    public LongPollingUpdateConsumer getUpdatesConsumer() {
+        return this;
+    }
+
+    @Override
+    public void consume(Update update) {
 
         if (update.hasMessage() && update.getMessage().hasText()) {
             String messageText = update.getMessage().getText();
@@ -35,38 +44,39 @@ public class TelegramBot extends TelegramLongPollingBot {
 
             switch (messageText) {
                 case "/start":
-
-                    startCommandReseived(chatId, update.getMessage().getChat().getFirstName());
+                    startCommandReceived(chatId, update.getMessage().getChat().getFirstName());
                     break;
+
                 case "/DownForYoutube":
-
                     break;
-
 
                 default:
                     sendMessage(chatId, "Извините, эта команда мне не известна");
             }
         }
-
     }
 
-    private void startCommandReseived(long chatId, String name) {
-        String an1 = ("Привет " + name + ", рад приветствовать вас!");
-        String an2 = ("Список команд: \n" + "/DownForYoutube \n" + "/DownForTikTok \n" + "/DownForInsta");
-        log.info("Replied to user" + name);
-        sendMessage(chatId, an1);
-        sendMessage(chatId, an2);
+    private void startCommandReceived(long chatId, String name) {
+        String answer1 = "Привет " + name + ", рад приветствовать вас!";
+        String answer2 = "Список команд: \n"
+                + "/DownForYoutube \n"
+                + "/DownForTikTok \n"
+                + "/DownForInsta";
 
+        log.info("Replied to user " + name);
+
+        sendMessage(chatId, answer1);
+        sendMessage(chatId, answer2);
     }
-
 
     private void sendMessage(long chatId, String textToSend) {
-        SendMessage message = new SendMessage();
-        message.setChatId(String.valueOf(chatId));
-        message.setText(textToSend);
+        SendMessage message = SendMessage.builder()
+                .chatId(chatId)
+                .text(textToSend)
+                .build();
 
         try {
-            execute(message);
+            telegramClient.execute(message);
         } catch (TelegramApiException e) {
             log.error("Error occurred: " + e.getMessage());
         }
